@@ -1,0 +1,77 @@
+{
+  "status": "exploratory seen-history diagnostic; not a performance claim",
+  "window": [
+    "2010-04",
+    "2012-12"
+  ],
+  "capacity": "not estimated; impact is an assumed stress",
+  "spread": 0.00464,
+  "rows": [
+    {
+      "decision_lag": 0,
+      "impact_bps": 0.0,
+      "commission_points": 0.01,
+      "terminal_nav": 1.2032110990219622,
+      "rolls": 10,
+      "observations": 630,
+      "worst_day": -0.02769935278005431,
+      "es05": -0.010985988852155473,
+      "max_drawdown": -0.08332260828382176
+    },
+    {
+      "decision_lag": 0,
+      "impact_bps": 1.0,
+      "commission_points": 0.01,
+      "terminal_nav": 1.1996133996608904,
+      "rolls": 10,
+      "observations": 630,
+      "worst_day": -0.02769935278005442,
+      "es05": -0.010985988852155494,
+      "max_drawdown": -0.08359688524959097
+    },
+    {
+      "decision_lag": 0,
+      "impact_bps": 5.0,
+      "commission_points": 0.01,
+      "terminal_nav": 1.1853404750180796,
+      "rolls": 10,
+      "observations": 630,
+      "worst_day": -0.02769935278005442,
+      "es05": -0.010985988852155511,
+      "max_drawdown": -0.08469235375890005
+    },
+    {
+      "decision_lag": 1,
+      "impact_bps": 0.0,
+      "commission_points": 0.01,
+      "terminal_nav": 1.2112996220196441,
+      "rolls": 10,
+      "observations": 630,
+      "worst_day": -0.02886051825261826,
+      "es05": -0.01163129256583293,
+      "max_drawdown": -0.08612756956657741
+    },
+    {
+      "decision_lag": 1,
+      "impact_bps": 1.0,
+      "commission_points": 0.01,
+      "terminal_nav": 1.2076795283104027,
+      "rolls": 10,
+      "observations": 630,
+      "worst_day": -0.02886051825261815,
+      "es05": -0.011631292565832937,
+      "max_drawdown": -0.08640292936033589
+    },
+    {
+      "decision_lag": 1,
+      "impact_bps": 5.0,
+      "commission_points": 0.01,
+      "terminal_nav": 1.1933177021272559,
+      "rolls": 10,
+      "observations": 630,
+      "worst_day": -0.02886051825261815,
+      "es05": -0.011631292565832944,
+      "max_drawdown": -0.0875027111543566
+    }
+  ]
+}

@@ -114,10 +114,23 @@ def _intrinsic(legs: list[Leg], S: float) -> float:
 
 
 def run(market: pd.DataFrame, roll_dates: list[pd.Timestamp], rule: LegRule, p: SurfaceParams,
-        roll_at: str = "close", underlying: str = "equity", record_daily: bool = False) -> Result:
+        roll_at: str = "close", underlying: str = "equity", record_daily: bool = False,
+        decision_lag: int = 0, commission_points: float = 0.0, impact_bps: float = 0.0) -> Result:
     """Simulate the overlay from roll_dates[0] to roll_dates[-1]. Each leg set expires at the next roll date."""
+    if roll_at not in {"open", "close"} or underlying not in {"equity", "cash"}:
+        raise ValueError("invalid execution convention")
+    if decision_lag not in {0, 1} or (roll_at == "open" and decision_lag):
+        raise ValueError("decision_lag=1 supports close fills only")
+    if not np.isfinite([commission_points, impact_bps]).all() or min(commission_points, impact_bps) < 0:
+        raise ValueError("costs must be finite and nonnegative")
     idx = market.index
+    if not idx.is_unique or not idx.is_monotonic_increasing or len(roll_dates) < 2:
+        raise ValueError("ordered unique market and at least two rolls required")
     pos = {d: idx.get_loc(d) for d in roll_dates}
+    if any(pos[b] <= pos[a] for a, b in zip(roll_dates, roll_dates[1:])):
+        raise ValueError("rolls must be strictly increasing")
+    if pos[roll_dates[0]] < max(decision_lag, int(roll_at == "open")):
+        raise ValueError("prior-bar execution requires a preceding observation")
     m = {"S": market["spx"].to_numpy(), "O": market["spx_open"].to_numpy(), "div": market["div"].to_numpy(),
          "r": market["r"].to_numpy(), "q": market["q"].to_numpy(), "vols": vol_matrix(market)}
 
@@ -132,9 +145,15 @@ def run(market: pd.DataFrame, roll_dates: list[pd.Timestamp], rule: LegRule, p: 
         else:
             S0, surf_i = m["O"][i0], i0 - 1
         qt = _quote(m, surf_i, S0, d1, d0, p)
-        legs = rule(qt)
+        # Lagged close decisions use t-1 spot, rates and surface; fills use t close.
+        # This is a daily execution sensitivity, not an intraday VWAP reconstruction.
+        decision = (_quote(m, i0 - 1, m["S"][i0 - 1], d1, idx[i0 - 1], p)
+                    if decision_lag else qt)
+        legs = rule(decision)
         mid0 = _mark(legs, qt)
         fill0 = float(sum(l.qty * qt.fill(l.kind, l.K, l.qty, l.spread) for l in legs))
+        extra_cost = sum(abs(l.qty) for l in legs) * (commission_points + S0 * impact_bps / 10000)
+        fill0 += extra_cost
         if underlying == "equity":
             U0 = S0
         else:  # cash-secured: T-bills equal to the (single) short put strike, premium received added
@@ -148,6 +167,7 @@ def run(market: pd.DataFrame, roll_dates: list[pd.Timestamp], rule: LegRule, p: 
             **{f"K{n}": l.K for n, l in enumerate(legs)}, **{f"q{n}": l.qty for n, l in enumerate(legs)},
             **{f"iv{n}": float(qt.vol(l.K)) for n, l in enumerate(legs)},
             "net_mid": mid0, "net_fill": fill0, "cost": fill0 - mid0,
+            "extra_cost": extra_cost, "decision_date": idx[i0 - decision_lag],
             "delta": delta / (base / S0) if underlying == "equity" else delta,
             "vega": sum(l.qty * g.vega for l, g in zip(legs, greeks)) / base,
             "gamma": sum(l.qty * g.gamma for l, g in zip(legs, greeks)) * S0 * S0 / base,

@@ -155,3 +155,11 @@ What else v2 found (descriptive): QuantLib agrees with the Black-76 pricer to ma
 **Forward test.** `python scripts/v2/forward.py --refresh` logs the phase-0 collar, the 3-tranche ladder and the JHEQX fund from 2026-11. Earliest read 2027-11.
 
 Reproduce v2: `pip install -e ".[v2,dev]"`, then `python scripts/v2/{h1_vol,h2_family,h3_hawkes,pricing_checks,conformal_nport,make_results_v2}.py` (needs the git-ignored `data/`).
+
+## Execution-timing and cost diagnostics (2026-12-01)
+
+An exploratory extension compares the original same-close decision with strikes fixed at the previous close and filled at the next close. `decision_lag=1` uses only the previous observation for strike selection. Optional `commission_points` and `impact_bps` charge each option leg; impact is a scenario, not an estimate of actual execution or capacity. The default remains the original model.
+
+Run `python scripts/rigor_diagnostics.py` after preparing `data/interim/market.parquet` as described above. The output is `results/rigor/execution_sensitivity.json`: six combinations of decision lag and assumed impact, 10 rolls and 630 daily observations in the previously examined 2010–2012 sample. These are sensitivity checks, not new out-of-sample performance results. Spread assumptions are recorded in the output.
+
+The daily data cannot reconstruct intraday strike selection, VWAP fills or settlement opening quotations. Commissions and impact are illustrative; capacity is not estimated. See [the audit](research/rigor_evidence.md) for the evidence and outstanding checks. `python -m pytest -q` includes regression tests for lagged decisions, explicit costs and prior-bar boundaries.
