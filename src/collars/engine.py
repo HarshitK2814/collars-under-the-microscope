@@ -115,7 +115,8 @@ def _intrinsic(legs: list[Leg], S: float) -> float:
 
 def run(market: pd.DataFrame, roll_dates: list[pd.Timestamp], rule: LegRule, p: SurfaceParams,
         roll_at: str = "close", underlying: str = "equity", record_daily: bool = False,
-        decision_lag: int = 0, commission_points: float = 0.0, impact_bps: float = 0.0) -> Result:
+        decision_lag: int = 0, commission_points: float = 0.0, impact_bps: float = 0.0,
+        settlement_prices: pd.Series | None = None) -> Result:
     """Simulate the overlay from roll_dates[0] to roll_dates[-1]. Each leg set expires at the next roll date."""
     if roll_at not in {"open", "close"} or underlying not in {"equity", "cash"}:
         raise ValueError("invalid execution convention")
@@ -131,6 +132,14 @@ def run(market: pd.DataFrame, roll_dates: list[pd.Timestamp], rule: LegRule, p: 
         raise ValueError("rolls must be strictly increasing")
     if pos[roll_dates[0]] < max(decision_lag, int(roll_at == "open")):
         raise ValueError("prior-bar execution requires a preceding observation")
+    if settlement_prices is not None:
+        if not settlement_prices.index.is_unique:
+            raise ValueError("settlement dates must be unique")
+        settlements = settlement_prices.reindex(pd.DatetimeIndex(roll_dates[1:])).to_numpy(dtype=float)
+        if not np.isfinite(settlements).all() or (settlements <= 0).any():
+            raise ValueError("each expiry needs a positive finite settlement price")
+    else:
+        settlements = None
     m = {"S": market["spx"].to_numpy(), "O": market["spx_open"].to_numpy(), "div": market["div"].to_numpy(),
          "r": market["r"].to_numpy(), "q": market["q"].to_numpy(), "vols": vol_matrix(market)}
 
@@ -191,7 +200,9 @@ def run(market: pd.DataFrame, roll_dates: list[pd.Timestamp], rule: LegRule, p: 
                 U = prev_U * np.exp(m["r"][i - 1] * (d - idx[i - 1]).days / 365)
                 div = 0.0
             if i == i1:  # expiry: settle at close (PM) or open (AM)
-                opt = _intrinsic(legs, m["S"][i] if roll_at == "close" else m["O"][i])
+                settlement = (settlements[j] if settlements is not None else
+                              (m["S"][i] if roll_at == "close" else m["O"][i]))
+                opt = _intrinsic(legs, settlement)
             else:
                 qd = _quote(m, i, m["S"][i], d1, d, p)
                 opt = _mark(legs, qd)

@@ -1,0 +1,52 @@
+{
+  "status": "exploratory, previously seen history; simulated model NAV",
+  "window": [
+    "2010-06-30",
+    "2012-12-31"
+  ],
+  "assumptions": "prior close strikes, close model fills; settlement shock every expiry; fixed 0.01 index points per leg plus assumed impact; no settlement fee; no measured capacity; benchmark frictionless",
+  "rows": [
+    {
+      "settlement_shock_fraction": -0.01,
+      "impact_bps_per_leg": 0.0,
+      "terminal_nav": 1.30094469151653,
+      "beta_matched_terminal_nav": 1.190879840049081,
+      "rolls_opened": 10
+    },
+    {
+      "settlement_shock_fraction": -0.01,
+      "impact_bps_per_leg": 5.0,
+      "terminal_nav": 1.281631977467898,
+      "beta_matched_terminal_nav": 1.190879840049081,
+      "rolls_opened": 10
+    },
+    {
+      "settlement_shock_fraction": 0.0,
+      "impact_bps_per_leg": 0.0,
+      "terminal_nav": 1.2112996220196441,
+      "beta_matched_terminal_nav": 1.190879840049081,
+      "rolls_opened": 10
+    },
+    {
+      "settlement_shock_fraction": 0.0,
+      "impact_bps_per_leg": 5.0,
+      "terminal_nav": 1.1933177021272559,
+      "beta_matched_terminal_nav": 1.190879840049081,
+      "rolls_opened": 10
+    },
+    {
+      "settlement_shock_fraction": 0.01,
+      "impact_bps_per_leg": 0.0,
+      "terminal_nav": 1.127000348235924,
+      "beta_matched_terminal_nav": 1.190879840049081,
+      "rolls_opened": 10
+    },
+    {
+      "settlement_shock_fraction": 0.01,
+      "impact_bps_per_leg": 5.0,
+      "terminal_nav": 1.1102698633812467,
+      "beta_matched_terminal_nav": 1.190879840049081,
+      "rolls_opened": 10
+    }
+  ]
+}

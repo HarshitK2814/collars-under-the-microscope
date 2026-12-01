@@ -3,7 +3,7 @@
 Cboe publishes a free delayed full SPX option chain as JSON. It is a *current snapshot* only (no history, so it
 cannot be used in the backtest), but it is real, exchange-sourced option data, which is exactly what the free VIX-based
 surface was accused of not having. This script:
-  * downloads the chain, picks the expiry closest to 91 days,
+  * reads a locally supplied, authorized chain, picks the expiry closest to 91 days,
   * builds the frozen surface from today's VIX-family closes and prices the same strikes,
   * compares model implied vol to the chain's mid-based implied vol across the 80%-105% moneyness band,
   * solves the collar (0.95/0.80 puts, zero-cost call) on BOTH the real chain and the model and compares the cap.
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import requests
+import json
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -30,14 +30,13 @@ from collars.engine import Quote, zero_cost_call  # noqa: E402
 from collars.pricing import price  # noqa: E402
 from collars.surface import SurfaceParams, implied_vol, vol_matrix, vs_vol  # noqa: E402
 
-URL = "https://cdn.cboe.com/api/global/delayed_quotes/options/_SPX.json"
-
-
 def load_chain() -> tuple[pd.DataFrame, float, dt.date]:
-    r = requests.get(URL, headers={"User-Agent": "Mozilla/5.0 (research)"}, timeout=60)
-    r.raise_for_status()
-    (RAW / "cboe_spx_chain.json").write_bytes(r.content)
-    d = r.json()["data"]
+    # Cboe prohibits automated extraction of its delayed quote dashboard.
+    # This parser only reads a local file obtained with appropriate permission.
+    path = RAW / "cboe_spx_chain.json"
+    if not path.exists():
+        raise FileNotFoundError("Supply a locally obtained, authorized quote file; automated dashboard extraction is disabled")
+    d = json.loads(path.read_text(encoding="utf-8"))["data"]
     S = float(d["current_price"])
     rows = []
     for o in d["options"]:

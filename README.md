@@ -9,6 +9,8 @@
 ![Pricer](https://img.shields.io/badge/strike%20error-0.34%20pp%20over%2028%20quarters-0969da)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
+> **Research status:** All historical periods have now been inspected. Results below are model-based simulations, not realized fund P&L or a currently untouched test. Same-close fills are not demonstrated executable. Costs and capacity are uncertain; see [rigor evidence](research/rigor_evidence.md) and [settlement stress](research/industry_rigor_2026-12-01.md).
+
 > **TL;DR.** We rebuilt a large hedged-equity fund's SEC-disclosed collar (buy a 95% put, sell an 80% put, sell a
 > call that pays for both, reset each quarter) with a free-data volatility surface. The surface reproduces the
 > fund's actual N-PORT call strikes to **0.34 cap points over 28 quarters**, its NAV at **0.989 monthly
@@ -34,10 +36,10 @@ Verbatim quotes, accession numbers and the strike table: [`research/institutiona
 
 | What is missing | Why it matters |
 |---|---|
-| **Reset-timing luck is unmeasured for collar funds.** It is documented for rebalancing (Hoffstein, Faber & Braun 2020), not for a public, fixed option calendar. | Investors judge the fund on one draw from 63 possible reset days. |
+| **Reset-timing risk matters for collars.** Braun et al. (2023) already study quarterly put-spread collar timing luck; this project is a free-data reconstruction, not the first study. | Investors judge the fund on one draw from 63 possible reset days. |
 | **Option data costs money.** Academic collar studies use OptionMetrics. | A free-data pricer must prove itself against real strikes before its backtest means anything. |
 | **The right benchmark is rarely used.** A collar with delta ≈ 0.45 should be compared with ~45% equity + T-bills, not the S&P 500. | Against the wrong benchmark any hedge looks either brilliant or useless. |
-| **Fixes are untested.** Laddering and volatility-scaled strikes are proposed, not tested out of sample. | |
+| **Extensions require careful validation.** Tranching is studied in prior literature; historical experiments here have since been examined. | |
 
 ## 3. Our solution
 
@@ -49,7 +51,7 @@ flowchart LR
     D --> E["Event-driven collar backtester<br/>Black-76, daily Greeks, bid/ask in vol pts"]
     E --> F["63 reset phases, 21 ladders,<br/>vol-unit strikes, Greek attribution"]
     F --> G["Pre-register + freeze<br/>hash 02978b50f111"]
-    G --> H["Locked test 2020-23"]
+    G --> H["Historical test 2020-23; now examined"]
 ```
 
 | Validation of the free-data pricer | Result |
@@ -61,13 +63,13 @@ flowchart LR
 
 ![Model vs actual caps](results/figures/nport_caps.png)
 
-## 4. Results (locked test 2020-23)
+## 4. Historical results (2020-23; now examined)
 
 | | Hypothesis | Result | Verdict |
 |---|---|---|---|
 | **Timing luck** | - | same rule, 63 reset days: **3.4% to 10.7%/yr**; max drawdown -12.5% to -19.8% | Large |
 | **H1** | A 3-tranche ladder cuts dispersion ≥ 2× at no cost | ratio **1.73** [1.39, 3.05]; cost -1.45%/yr (p 0.285) | Partially supported |
-| **H2** | Volatility-scaled strikes give more stable hedging | more stable in 16% of phases (76% in-sample) | Not supported; reverses out of sample |
+| **H2** | Volatility-scaled strikes give more stable hedging | more stable in 16% of phases (76% in-sample) | Not supported; reversed in the historical test period |
 | **H3** | The collar beats a beta-matched stock/T-bill mix | Sharpe 0.56 vs 0.51, diff +0.05 [-0.37, 0.40]; CVaR 5.6% vs 4.3% | Expensive low-beta |
 
 | ![Sister funds](results/figures/sister_funds.png) | ![Greek attribution](results/figures/attribution_test.png) |
@@ -78,7 +80,7 @@ flowchart LR
 1. **The reset day is a 7-point-a-year lottery** for an identical rule, and the fund's calendar ranked 21st of 63.
 2. **The manager already runs our fix.** Its two sister funds use the same collar on offset calendars; their live NAVs
    differ by about 1 pp a year purely from the reset day.
-3. **Laddering helps, but not 2×.** Averaging three independent tranches gives at most √3 ≈ 1.73×, which is what we got.
+3. **Laddering helps, but not 2×.** The observed 1.73× ratio is sample-dependent; tranche correlations determine the benefit and there is no universal √3 bound.
 4. **Who earns the variance premium:** the long 95% put costs 2.3%/yr; the short 80% put (+1.2%) and short call
    (+1.6%) earn it. The hedged fund is partly a crash-skew seller.
 
@@ -163,3 +165,11 @@ An exploratory extension compares the original same-close decision with strikes 
 Run `python scripts/rigor_diagnostics.py` after preparing `data/interim/market.parquet` as described above. The output is `results/rigor/execution_sensitivity.json`: six combinations of decision lag and assumed impact, 10 rolls and 630 daily observations in the previously examined 2010–2012 sample. These are sensitivity checks, not new out-of-sample performance results. Spread assumptions are recorded in the output.
 
 The daily data cannot reconstruct intraday strike selection, VWAP fills or settlement opening quotations. Commissions and impact are illustrative; capacity is not estimated. See [the audit](research/rigor_evidence.md) for the evidence and outstanding checks. `python -m pytest -q` includes regression tests for lagged decisions, explicit costs and prior-bar boundaries.
+
+## Settlement and accounting rigor (2026-12-01)
+
+Cboe prohibits automated extraction of its delayed quote dashboard. The legacy chain script now reads local authorized files only; the prior snapshot’s acquisition authorization has not been verified. See the [data terms audit](research/industry_rigor_2026-12-01.md#data-terms-and-round-two-notes).
+
+The optional `settlement_prices` input separates cash settlement from the execution/marking price. It is a sensitivity mechanism, not an observed settlement series or Cboe CLLZ replication. `tests/test_lifecycle_independent.py` checks two-roll expiry accounting against a separate cash-payoff identity, future settlement isolation, invalid inputs and numerical integration of Black prices. Existing defaults and historical files are unchanged.
+
+Run `PYTHONPATH=src:qcore/src python scripts/settlement_stress.py` (PowerShell: `$env:PYTHONPATH='src;qcore/src'`) using the local market cache. [Methods, SEC mapping, source access, stress and limitations](research/industry_rigor_2026-12-01.md); machine-readable [results](results/rigor/settlement_stress.json).
