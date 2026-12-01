@@ -34,11 +34,27 @@ def test_two_rolls_reconcile_to_independent_cash_payoff(settle):
     def payoff(s):
         return max(95-s, 0) - max(80-s, 0) - max(s-105, 0)
     # Independent terminal cash ledger: equity plus cash-settled option payoff,
-    # divided by equity plus actual net premium; reset reinvests the entire NAV.
+    # divided by equity plus independently integrated premium and costs; reset reinvests the entire NAV.
     expected = 1.
     for j in range(2):
         start, end = m.loc[dates[j], 'spx'], m.loc[dates[j+1], 'spx']
-        expected *= (end + payoff(settlements.iloc[j])) / (start + result.rolls.iloc[j].net_fill)
+        tau = (dates[j+1] - dates[j]).days / 365
+        def independent_option(kind, strike):
+            x = np.log(strike / start) / np.sqrt(tau)
+            sigma = max(.90 * .20 - .10*x + .02*x*x, .03)
+            z_k = (np.log(strike/start) + .5*sigma*sigma*tau) / (sigma*np.sqrt(tau))
+            def integrand(z):
+                terminal = start * np.exp(-.5*sigma*sigma*tau + sigma*np.sqrt(tau)*z)
+                intrinsic = max(strike-terminal, 0) if kind == 'put' else max(terminal-strike, 0)
+                return intrinsic * norm.pdf(z)
+            return quad(integrand, -10, 10, points=[z_k] if -10 < z_k < 10 else None,
+                        epsabs=1e-10)[0]
+        premium = (independent_option('put', 95.) - independent_option('put', 80.)
+                   - independent_option('call', 105.))
+        costs = 3 * (.1 + start * 2 / 10000)
+        expected_fill = premium + costs
+        assert result.rolls.iloc[j].net_fill == pytest.approx(expected_fill, abs=1e-8)
+        expected *= (end + payoff(settlements.iloc[j])) / (start + expected_fill)
     assert result.nav.iloc[-1] == pytest.approx(expected, rel=1e-12)
 
 

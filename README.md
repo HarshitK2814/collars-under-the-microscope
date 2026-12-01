@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Data](https://img.shields.io/badge/data-100%25%20free%20(no%20OptionMetrics)-2ea44f)
 ![Pre-registered](https://img.shields.io/badge/hypotheses-pre--registered-8250df)
-![Test](https://img.shields.io/badge/test%20period-locked%20in%20code-cf222e)
+![Test](https://img.shields.io/badge/historical%20test-now%20seen-cf222e)
 ![Pricer](https://img.shields.io/badge/strike%20error-0.34%20pp%20over%2028%20quarters-0969da)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -14,7 +14,7 @@
 > **TL;DR.** We rebuilt a large hedged-equity fund's SEC-disclosed collar (buy a 95% put, sell an 80% put, sell a
 > call that pays for both, reset each quarter) with a free-data volatility surface. The surface reproduces the
 > fund's actual N-PORT call strikes to **0.34 cap points over 28 quarters**, its NAV at **0.989 monthly
-> correlation**, and a real Cboe SPX chain to **0.71 vol points**. In the locked 2020-23 test the *same rule*
+> correlation**. An earlier single-chain comparison is invalidated as validation because timestamp alignment cannot be established. In the 2020–23 historical test, now seen, the *same modeled rule*
 > returned **3.4% to 10.7% a year depending only on the reset day**. A three-tranche ladder cut that dispersion
 > 1.73× at no significant cost, and against a beta-matched stock/T-bill mix the collar added no Sharpe.
 
@@ -47,7 +47,7 @@ Verbatim quotes, accession numbers and the strike table: [`research/institutiona
 flowchart LR
     A["497K + 28 N-PORTs<br/>95/80 put spread, short call, quarterly"] --> B["Free data<br/>Cboe VIX family + strategy indices, FRED, Yahoo"]
     B --> C["4-parameter vol surface<br/>fitted on 2011-16, then frozen"]
-    C --> D["Validate<br/>fund strikes, fund NAV, real SPX chain"]
+    C --> D["Compare<br/>fund strikes and NAV"]
     D --> E["Event-driven collar backtester<br/>Black-76, daily Greeks, bid/ask in vol pts"]
     E --> F["63 reset phases, 21 ladders,<br/>vol-unit strikes, Greek attribution"]
     F --> G["Pre-register + freeze<br/>hash 02978b50f111"]
@@ -58,8 +58,8 @@ flowchart LR
 |---|---|
 | Model call strike vs the fund's actual strike, 28 quarters | mean absolute error **0.34 pp**, correlation 0.92 |
 | Reconstructed collar vs the fund's NAV, 2020-23 | monthly correlation **0.989** |
-| Frozen surface vs a real Cboe SPX chain (388 strikes, free delayed quotes) | **0.71 vol points** |
-| Manager's two sister funds (same collar, calendars offset 1 and 2 months) | tracked at 0.985-0.987 |
+| Prior single-chain comparison | **Invalidated as validation**: timestamp alignment and acquisition authorization unverified; preserved as historical record |
+| Manager's two sister funds (similar disclosed overlays, calendars offset 1 and 2 months) | tracked at 0.985-0.987 |
 
 ![Model vs actual caps](results/figures/nport_caps.png)
 
@@ -78,13 +78,12 @@ flowchart LR
 ## 5. What we learned
 
 1. **The reset day is a 7-point-a-year lottery** for an identical rule, and the fund's calendar ranked 21st of 63.
-2. **The manager already runs our fix.** Its two sister funds use the same collar on offset calendars; their live NAVs
-   differ by about 1 pp a year purely from the reset day.
+2. **The sister funds use staggered calendars.** Their reported NAV differences cannot be attributed solely to reset timing: holdings, costs and other implementation details may differ.
 3. **Laddering helps, but not 2×.** The observed 1.73× ratio is sample-dependent; tranche correlations determine the benefit and there is no universal √3 bound.
 4. **Who earns the variance premium:** the long 95% put costs 2.3%/yr; the short 80% put (+1.2%) and short call
    (+1.6%) earn it. The hedged fund is partly a crash-skew seller.
 
-![Real SPX smile](results/figures/real_chain_smile.png)
+The historical chain figure is retained in the repository, but is not valid evidence of pricing accuracy until its timing and data authorization are established.
 
 ## 6. How we kept it honest
 
@@ -111,6 +110,7 @@ PREREG_HASH=02978b50f111 python scripts/run.py analyse --period test,recent
 PREREG_HASH=02978b50f111 python scripts/run.py robust  --period test
 PREREG_HASH=02978b50f111 python scripts/nport_strikes.py --period test
 python scripts/sister_funds.py
+# Optional: validate only a locally supplied authorized, timestamped snapshot
 python scripts/validate_real_chain.py
 python scripts/figures.py
 pytest
@@ -152,7 +152,7 @@ v1 above is unchanged and sealed. v2 adds tests that a buy-side reviewer would a
 | H2 best phase or ladder in the 168-collar family is overfit | **Not supported** | PBO 0.38 (needs > 0.5); deflated Sharpe of best 0.99 |
 | H3 past Hawkes crash intensity at the reset predicts collar vs beta-matched return | **Not supported** | NW t 0.68 (needs > 2) |
 
-What else v2 found (descriptive): QuantLib agrees with the Black-76 pricer to machine precision; the real Cboe chain's quoted half-spread is about 0.04 vol points versus v1's 0.46, so v1 costs are conservative at small size; 4x the v1 spread cuts the baseline collar by about 2.3 pp a year but does not narrow the spread between reset days; conformal 90% intervals on the pricer's call-cap error cover 0.90 of 48 N-PORT quarters across the three sister funds (seen period); fund size is large relative to listed open interest at the put strikes (one snapshot). The Sharpes near 1 are the 2011-2019 equity bull market, not skill.
+What else v2 found (descriptive): QuantLib agrees with the Black-76 pricer to machine precision; the historical chain-based spread comparison has unresolved timestamp and data-authorization issues and cannot establish that modeled costs are conservative; 4x the v1 spread cuts the baseline collar by about 2.3 pp a year but does not narrow the spread between reset days; conformal 90% intervals on the pricer's call-cap error cover 0.90 of 48 N-PORT quarters across the three sister funds (seen period); fund size is large relative to listed open interest at the put strikes (one snapshot). The Sharpes near 1 are the 2011-2019 equity bull market, not skill.
 
 **Forward test.** `python scripts/v2/forward.py --refresh` logs the phase-0 collar, the 3-tranche ladder and the JHEQX fund from 2026-11. Earliest read 2027-11.
 
@@ -173,3 +173,9 @@ Cboe prohibits automated extraction of its delayed quote dashboard. The legacy c
 The optional `settlement_prices` input separates cash settlement from the execution/marking price. It is a sensitivity mechanism, not an observed settlement series or Cboe CLLZ replication. `tests/test_lifecycle_independent.py` checks two-roll expiry accounting against a separate cash-payoff identity, future settlement isolation, invalid inputs and numerical integration of Black prices. Existing defaults and historical files are unchanged.
 
 Run `PYTHONPATH=src:qcore/src python scripts/settlement_stress.py` (PowerShell: `$env:PYTHONPATH='src;qcore/src'`) using the local market cache. [Methods, SEC mapping, source access, stress and limitations](research/industry_rigor_2026-12-01.md); machine-readable [results](results/rigor/settlement_stress.json).
+
+### Chain validation correction
+
+The original [historical post-hoc report](research/posthoc_validation.md) and its results are preserved for provenance, but its 0.71-vol-point error and chain-based accuracy claims are **invalidated as validation**: the old script used the latest market row rather than selecting the snapshot date, and the archived result lacks the timestamp and market-row provenance needed to establish alignment. The cached file has `last_trade_time` of `25-09-2026 16:14:59` with no timezone and no separately recorded snapshot timestamp. This does not prove the original rows were mismatched. Acquisition authorization remains unverified. No corrected historical result has been computed.
+
+For a future authorized local JSON, `data.snapshot_as_of` and `data.last_trade_time` must be independently sourced ISO timestamps with explicit offsets; the snapshot must be after 16:00 New York time, not in the future, and share a New York date with the last trade. The market index must have exactly one same-date daily close. Results are written under `results/rigor/chain_validation/`, not over historical outputs. A snapshot timestamp and a last-trade time alone do not verify individual quote timestamps, quote freshness, VIX publication time, or execution quality.
